@@ -1,0 +1,828 @@
+*<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>單字背誦與管理 Web App</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #111827;
+      --surface-2: #17233d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-strong: #38bdf8;
+      --success: #34d399;
+      --danger: #f87171;
+      --border: rgba(148, 163, 184, 0.18);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, rgba(96, 165, 250, 0.12), transparent 24%),
+                  linear-gradient(180deg, #020617 0%, #0f172a 100%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app-shell {
+      width: min(1120px, 100%);
+      display: grid;
+      gap: 20px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brand h1 {
+      font-size: clamp(1.6rem, 2vw, 2rem);
+      letter-spacing: -0.04em;
+    }
+
+    .brand p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .mode-switch {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-switch button {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      padding: 0.9rem 1.2rem;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 180ms ease;
+    }
+
+    .mode-switch button.active,
+    .mode-switch button:hover {
+      background: rgba(96, 165, 250, 0.14);
+      border-color: rgba(96, 165, 250, 0.45);
+      color: #eff6ff;
+      transform: translateY(-1px);
+    }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: 0 24px 80px rgba(4, 12, 29, 0.18);
+      padding: 28px;
+    }
+
+    .panel.hidden {
+      display: none;
+    }
+
+    .flashcard-container {
+      display: grid;
+      gap: 22px;
+      place-items: center;
+    }
+
+    .flashcard-stage {
+      width: min(740px, 100%);
+      perspective: 1400px;
+    }
+
+    .flashcard {
+      width: 100%;
+      min-height: 340px;
+      border-radius: 28px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.7s ease;
+      box-shadow: 0 32px 90px rgba(6, 12, 30, 0.35);
+      cursor: pointer;
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .flashcard.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      padding: 30px;
+      border-radius: 28px;
+      backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .flashcard-face::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(135deg, rgba(96, 165, 250, 0.12), transparent 45%);
+      pointer-events: none;
+    }
+
+    .flashcard-face h2,
+    .flashcard-face h3,
+    .flashcard-face p {
+      position: relative;
+      z-index: 1;
+    }
+
+    .flashcard-face.front {
+      border: 1px solid rgba(96, 165, 250, 0.14);
+    }
+
+    .flashcard-face.back {
+      transform: rotateY(180deg);
+      border: 1px solid rgba(99, 102, 241, 0.18);
+    }
+
+    .flashcard-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .flashcard-head .tag {
+      background: rgba(96, 165, 250, 0.14);
+      color: #dbeafe;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .word-title {
+      font-size: clamp(2.2rem, 4vw, 3.4rem);
+      line-height: 1;
+      letter-spacing: -0.05em;
+    }
+
+    .word-sub {
+      display: grid;
+      gap: 10px;
+    }
+
+    .word-sub span {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .definition,
+    .example {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 18px;
+      padding: 18px;
+      line-height: 1.7;
+      color: #dbeafe;
+      min-height: 88px;
+    }
+
+    .example em {
+      color: #a5b4fc;
+      font-style: normal;
+    }
+
+    .flashcard-hint {
+      color: var(--muted);
+      font-size: 0.94rem;
+      text-align: center;
+    }
+
+    .actions-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      width: min(740px, 100%);
+    }
+
+    .actions-row button {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+
+    .actions-row button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 18px 30px rgba(15, 23, 42, 0.18);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #60a5fa, #38bdf8);
+      color: #0f172a;
+    }
+
+    .btn-secondary {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #fda4af, #f87171);
+      color: #0f172a;
+    }
+
+    .manage-layout {
+      display: grid;
+      gap: 24px;
+    }
+
+    .manage-top {
+      display: grid;
+      gap: 18px;
+    }
+
+    .manage-grid {
+      display: grid;
+      gap: 18px;
+      grid-template-columns: 1.1fr 0.9fr;
+    }
+
+    .form-card,
+    .list-card {
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(148, 163, 184, 0.08);
+      border-radius: 22px;
+      padding: 24px;
+    }
+
+    .form-card h2,
+    .list-card h2 {
+      margin-bottom: 18px;
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+
+    .field-group {
+      display: grid;
+      gap: 14px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    input,
+    textarea,
+    select {
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.95);
+      color: var(--text);
+      padding: 14px 16px;
+      font-size: 0.98rem;
+      outline: none;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+      min-width: 0;
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+      border-color: rgba(96, 165, 250, 0.5);
+      box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.1);
+    }
+
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+
+    .form-actions button {
+      min-width: 140px;
+    }
+
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .search-row input {
+      width: min(420px, 100%);
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 700px;
+      font-size: 0.95rem;
+    }
+
+    th,
+    td {
+      padding: 14px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-size: 0.8rem;
+    }
+
+    tbody tr:hover {
+      background: rgba(96, 165, 250, 0.06);
+    }
+
+    .chip {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(96, 165, 250, 0.12);
+      color: #dbeafe;
+      font-size: 0.88rem;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .row-actions button {
+      border: none;
+      padding: 8px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.85rem;
+      transition: transform 120ms ease;
+    }
+
+    .row-actions button:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-edit {
+      background: rgba(16, 185, 129, 0.12);
+      color: #a7f3d0;
+    }
+
+    .btn-delete {
+      background: rgba(248, 113, 113, 0.14);
+      color: #fecaca;
+    }
+
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 880px) {
+      .manage-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .actions-row {
+        grid-template-columns: 1fr;
+      }
+
+      .flashcard-face {
+        padding: 22px;
+      }
+
+      .flashcard-head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <h1>單字背誦與管理</h1>
+        <p>Flashcard + 管理後台，使用 Local Storage 保存你的單字庫。</p>
+      </div>
+      <div class="mode-switch">
+        <button id="viewFlashcard" class="active">背單字模式</button>
+        <button id="viewManager">管理介面</button>
+      </div>
+    </header>
+
+    <section class="panel flashcard-panel">
+      <div class="flashcard-container">
+        <div class="flashcard-stage" title="點擊翻面顯示中文與例句">
+          <article class="flashcard" id="flashcard">
+            <div class="flashcard-face front">
+              <div class="flashcard-head">
+                <span class="tag" id="wordPart">詞性</span>
+                <span class="tag" id="wordRoot">字根</span>
+              </div>
+              <div class="word-sub">
+                <h2 class="word-title" id="wordText">Loading</h2>
+                <span id="wordHint">點擊卡片翻面</span>
+              </div>
+              <div class="definition" id="wordDefinition">英文單字資訊會顯示在這裡。</div>
+            </div>
+            <div class="flashcard-face back">
+              <div>
+                <h3>中文翻譯</h3>
+                <div class="definition" id="wordTranslate">一會兒會顯示翻譯。</div>
+              </div>
+              <div>
+                <h3>例句</h3>
+                <div class="example" id="wordExample">例句會顯示在這裡。</div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <p class="flashcard-hint">使用「認識 / 不認識」來標記熟悉度，或「上一個 / 下一個」瀏覽單字。</p>
+
+        <div class="actions-row">
+          <button class="btn-secondary" id="prevBtn">上一個</button>
+          <button class="btn-secondary" id="nextBtn">下一個</button>
+          <button class="btn-primary" id="knownBtn">認識</button>
+          <button class="btn-danger" id="unknownBtn">不認識</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel manage-panel hidden">
+      <div class="manage-layout">
+        <div class="manage-top">
+          <div class="search-row">
+            <div>
+              <h2>單字管理後台</h2>
+              <p class="status-line"><span id="wordCount">共 0 個單字</span><span id="activeIndex">目前單字：-</span></p>
+            </div>
+            <input type="text" id="searchInput" placeholder="搜尋單字或中文翻譯..." aria-label="搜尋單字" />
+          </div>
+        </div>
+
+        <div class="manage-grid">
+          <div class="form-card">
+            <h2 id="formTitle">新增單字</h2>
+            <form id="wordForm">
+              <div class="field-group">
+                <label>英文單字
+                  <input type="text" id="inputEnglish" placeholder="例如：apple" required />
+                </label>
+                <label>中文翻譯
+                  <input type="text" id="inputChinese" placeholder="例如：蘋果" required />
+                </label>
+                <label>詞性
+                  <select id="inputPOS">
+                    <option value="n.">n.</option>
+                    <option value="v.">v.</option>
+                    <option value="adj.">adj.</option>
+                    <option value="adv.">adv.</option>
+                    <option value="phr.">phr.</option>
+                    <option value="other">other</option>
+                  </select>
+                </label>
+                <label>例句
+                  <textarea id="inputExample" placeholder="例如：I eat an apple every day."></textarea>
+                </label>
+                <label>字根（可選）
+                  <input type="text" id="inputRoot" placeholder="例如： -" />
+                </label>
+              </div>
+              <div class="form-actions">
+                <button type="reset" class="btn-secondary" id="clearForm">清除</button>
+                <button type="submit" class="btn-primary" id="saveBtn">儲存單字</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="list-card">
+            <h2>單字列表</h2>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>英文</th>
+                    <th>中文</th>
+                    <th>詞性 / 字根</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="wordTableBody">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const defaultWords = [
+      {
+        english: 'example',
+        chinese: '範例；例子',
+        partOfSpeech: 'n.',
+        example: 'This is an example sentence.',
+        root: 'ex- / -ample',
+        known: false,
+      },
+      {
+        english: 'capture',
+        chinese: '捕捉；抓住',
+        partOfSpeech: 'v.',
+        example: 'The photograph captured the perfect moment.',
+        root: 'cap- (take)',
+        known: false,
+      },
+      {
+        english: 'curious',
+        chinese: '好奇的',
+        partOfSpeech: 'adj.',
+        example: 'She was curious about the new project.',
+        root: 'cur- (care)',
+        known: false,
+      },
+    ];
+
+    const STORAGE_KEY = 'vocabApp.wordList';
+    const viewFlashcard = document.getElementById('viewFlashcard');
+    const viewManager = document.getElementById('viewManager');
+    const flashcardPanel = document.querySelector('.flashcard-panel');
+    const managePanel = document.querySelector('.manage-panel');
+    const flashcard = document.getElementById('flashcard');
+    const wordText = document.getElementById('wordText');
+    const wordPart = document.getElementById('wordPart');
+    const wordRoot = document.getElementById('wordRoot');
+    const wordDefinition = document.getElementById('wordDefinition');
+    const wordTranslate = document.getElementById('wordTranslate');
+    const wordExample = document.getElementById('wordExample');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const knownBtn = document.getElementById('knownBtn');
+    const unknownBtn = document.getElementById('unknownBtn');
+    const wordCount = document.getElementById('wordCount');
+    const activeIndex = document.getElementById('activeIndex');
+    const searchInput = document.getElementById('searchInput');
+    const wordTableBody = document.getElementById('wordTableBody');
+    const wordForm = document.getElementById('wordForm');
+    const formTitle = document.getElementById('formTitle');
+    const inputEnglish = document.getElementById('inputEnglish');
+    const inputChinese = document.getElementById('inputChinese');
+    const inputPOS = document.getElementById('inputPOS');
+    const inputExample = document.getElementById('inputExample');
+    const inputRoot = document.getElementById('inputRoot');
+    const clearForm = document.getElementById('clearForm');
+
+    let wordList = [];
+    let currentIndex = 0;
+    let editingId = null;
+    let filterText = '';
+
+    function loadWords() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        try {
+          wordList = JSON.parse(stored) || [];
+        } catch (e) {
+          wordList = [];
+        }
+      }
+      if (!wordList.length) {
+        wordList = defaultWords.map((item) => ({ ...item }));
+        saveWords();
+      }
+    }
+
+    function saveWords() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(wordList));
+    }
+
+    function renderFlashcard() {
+      if (!wordList.length) {
+        wordText.textContent = '請先新增單字';
+        wordPart.textContent = '詞性';
+        wordRoot.textContent = '字根';
+        wordDefinition.textContent = '目前單字庫為空，請前往管理介面新增單字。';
+        wordTranslate.textContent = '新增後即可開始背單字。';
+        wordExample.textContent = '例句會顯示在這裡。';
+        activeIndex.textContent = '目前單字：-';
+        return;
+      }
+      const word = wordList[currentIndex];
+      wordText.textContent = word.english;
+      wordPart.textContent = word.partOfSpeech || '詞性';
+      wordRoot.textContent = word.root || '字根';
+      wordDefinition.textContent = word.chinese;
+      wordTranslate.textContent = word.chinese;
+      wordExample.innerHTML = word.example ? `<em>${word.example}</em>` : '<span class="muted">尚未填寫例句</span>';
+      activeIndex.textContent = `目前單字：${currentIndex + 1} / ${wordList.length}`;
+    }
+
+    function renderTable() {
+      const filtered = wordList.filter((word) => {
+        const query = filterText.trim().toLowerCase();
+        if (!query) return true;
+        return word.english.toLowerCase().includes(query) || word.chinese.toLowerCase().includes(query) || (word.example || '').toLowerCase().includes(query);
+      });
+      wordTableBody.innerHTML = filtered
+        .map((word, index) => {
+          return `
+            <tr>
+              <td>${escapeHTML(word.english)}</td>
+              <td>${escapeHTML(word.chinese)}</td>
+              <td>${escapeHTML(word.partOfSpeech)} ${word.root ? ` / ${escapeHTML(word.root)}` : ''}</td>
+              <td>
+                <div class="row-actions">
+                  <button class="btn-edit" type="button" data-action="edit" data-index="${index}">編輯</button>
+                  <button class="btn-delete" type="button" data-action="delete" data-index="${index}">刪除</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('') || '<tr><td colspan="4" style="padding:20px 12px; color: var(--muted);">尚無符合搜尋條件的單字。</td></tr>';
+      wordCount.textContent = `共 ${wordList.length} 個單字`;
+    }
+
+    function escapeHTML(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function updateMode(isFlashcard) {
+      flashcardPanel.classList.toggle('hidden', !isFlashcard);
+      managePanel.classList.toggle('hidden', isFlashcard);
+      viewFlashcard.classList.toggle('active', isFlashcard);
+      viewManager.classList.toggle('active', !isFlashcard);
+    }
+
+    function changeCard(offset) {
+      if (!wordList.length) return;
+      currentIndex = (currentIndex + offset + wordList.length) % wordList.length;
+      flashcard.classList.remove('flipped');
+      renderFlashcard();
+    }
+
+    function markKnown(isKnown) {
+      if (!wordList.length) return;
+      wordList[currentIndex].known = isKnown;
+      saveWords();
+      flashcard.classList.add('flipped');
+      setTimeout(() => flashcard.classList.remove('flipped'), 700);
+    }
+
+    function fillForm(word = null, index = null) {
+      if (!word) {
+        formTitle.textContent = '新增單字';
+        wordForm.reset();
+        editingId = null;
+        return;
+      }
+      formTitle.textContent = '編輯單字';
+      inputEnglish.value = word.english;
+      inputChinese.value = word.chinese;
+      inputPOS.value = word.partOfSpeech;
+      inputExample.value = word.example;
+      inputRoot.value = word.root;
+      editingId = index;
+    }
+
+    function handleFormSubmit(event) {
+      event.preventDefault();
+      const english = inputEnglish.value.trim();
+      const chinese = inputChinese.value.trim();
+      const partOfSpeech = inputPOS.value;
+      const example = inputExample.value.trim();
+      const root = inputRoot.value.trim();
+      if (!english || !chinese) return;
+      const newWord = { english, chinese, partOfSpeech, example, root, known: false };
+      if (editingId !== null) {
+        wordList[editingId] = { ...wordList[editingId], ...newWord };
+      } else {
+        wordList.push(newWord);
+        currentIndex = wordList.length - 1;
+      }
+      saveWords();
+      fillForm();
+      renderTable();
+      renderFlashcard();
+      wordForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function handleTableClick(event) {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const action = button.dataset.action;
+      const index = Number(button.dataset.index);
+      if (action === 'edit') {
+        fillForm(wordList[index], index);
+        if (managePanel.classList.contains('hidden')) updateMode(false);
+        inputEnglish.focus();
+      }
+      if (action === 'delete') {
+        if (confirm(`確定要刪除「${wordList[index].english}」嗎？`)) {
+          wordList.splice(index, 1);
+          if (currentIndex >= wordList.length) currentIndex = wordList.length - 1;
+          saveWords();
+          renderTable();
+          renderFlashcard();
+          fillForm();
+        }
+      }
+    }
+
+    function initialize() {
+      loadWords();
+      updateMode(true);
+      renderFlashcard();
+      renderTable();
+    }
+
+    viewFlashcard.addEventListener('click', () => updateMode(true));
+    viewManager.addEventListener('click', () => updateMode(false));
+    flashcard.addEventListener('click', () => flashcard.classList.toggle('flipped'));
+    prevBtn.addEventListener('click', () => changeCard(-1));
+    nextBtn.addEventListener('click', () => changeCard(1));
+    knownBtn.addEventListener('click', () => markKnown(true));
+    unknownBtn.addEventListener('click', () => markKnown(false));
+    searchInput.addEventListener('input', (event) => {
+      filterText = event.target.value;
+      renderTable();
+    });
+    wordForm.addEventListener('submit', handleFormSubmit);
+    wordTableBody.addEventListener('click', handleTableClick);
+    clearForm.addEventListener('click', () => fillForm());
+
+    initialize();
+  </script>
+</body>
+</html>
