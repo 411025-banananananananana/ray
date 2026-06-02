@@ -61,6 +61,7 @@
       letter-spacing: -0.04em;
     }
 
+    
     .brand p {
       color: var(--muted);
       font-size: 0.95rem;
@@ -531,6 +532,7 @@
               <div class="field-group">
                 <label>英文單字
                   <input type="text" id="inputEnglish" placeholder="例如：apple" required />
+                  <span style="font-size:0.88rem; color: var(--muted); margin-top: 6px; display: inline-block;">若中文欄位為空白，系統會自動補上已知常用單字的中文。</span>
                 </label>
                 <label>中文翻譯
                   <input type="text" id="inputChinese" placeholder="例如：蘋果" required />
@@ -608,6 +610,36 @@
         known: false,
       },
     ];
+
+    const autoTranslate = {
+      apple: '蘋果',
+      study: '學習',
+      beautiful: '漂亮的；美麗的',
+      vocabulary: '詞彙',
+      memorize: '記住；背誦',
+      practice: '練習',
+      learn: '學習',
+      correct: '正確的；糾正',
+      language: '語言',
+      sentence: '句子',
+      example: '範例；例子',
+      listen: '聆聽',
+      speak: '說話',
+      write: '寫',
+      read: '閱讀',
+      understand: '理解',
+      question: '問題',
+      answer: '答案',
+      grammar: '文法',
+      translate: '翻譯',
+      remember: '記得',
+      forget: '忘記',
+      explain: '解釋',
+      review: '複習',
+      important: '重要的',
+      difficult: '困難的',
+      easy: '容易的',
+    };
 
     const STORAGE_KEY = 'vocabApp.wordList';
     const viewFlashcard = document.getElementById('viewFlashcard');
@@ -718,6 +750,21 @@
         .replace(/'/g, '&#039;');
     }
 
+    function getAutoChinese(english) {
+      if (!english) return '';
+      return autoTranslate[english.trim().toLowerCase()] || '';
+    }
+
+    function autoFillChinese() {
+      const english = inputEnglish.value.trim();
+      if (!english) return;
+      if (inputChinese.value.trim()) return;
+      const chinese = getAutoChinese(english);
+      if (chinese) {
+        inputChinese.value = chinese;
+      }
+    }
+
     function updateMode(isFlashcard) {
       flashcardPanel.classList.toggle('hidden', !isFlashcard);
       managePanel.classList.toggle('hidden', isFlashcard);
@@ -814,6 +861,12 @@
     nextBtn.addEventListener('click', () => changeCard(1));
     knownBtn.addEventListener('click', () => markKnown(true));
     unknownBtn.addEventListener('click', () => markKnown(false));
+    inputEnglish.addEventListener('blur', autoFillChinese);
+    inputEnglish.addEventListener('input', () => {
+      if (!inputChinese.value.trim()) {
+        autoFillChinese();
+      }
+    });
     searchInput.addEventListener('input', (event) => {
       filterText = event.target.value;
       renderTable();
